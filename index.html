@@ -744,7 +744,15 @@ async function hrStart(){
     hrWant=true;await hrAttach();
   }catch(e){
     hrWant=false;
-    hrView('off',e&&e.name==='NotFoundError'?null:'Could not connect. Is the Myzone app using it?');
+    const n=(e&&e.name)||'',m=(e&&e.message)||'';
+    let msg;
+    if(n==='NotFoundError'&&/cancel/i.test(m))msg=null; // you closed the list
+    else if(/adapter|not available|turned off|powered/i.test(m))msg='Bluetooth is off. Turn it on, then tap here';
+    else if(n==='NotFoundError')msg='No strap found. Check Bluetooth, Location and Chrome\'s Nearby devices permission';
+    else if(n==='SecurityError'||n==='NotAllowedError')msg='Chrome is blocked from Bluetooth. Allow it in Chrome settings';
+    else if(n==='NetworkError')msg='Strap busy. Close the Myzone app, then tap here';
+    else msg='Could not connect ('+(m||n||'unknown')+'). Tap to try again';
+    hrView('off',msg);
   }
 }
 function hrStopNow(){
