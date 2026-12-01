@@ -95,6 +95,13 @@ input,select,textarea{font-size:1.1rem;background:var(--bg);border:2px solid var
 .rounds .rl{flex:1 1 8rem;font-weight:700;font-size:1.15rem;line-height:1.2}
 .rounds .rl small{display:block;font-weight:400;color:var(--mute);font-size:.9rem}
 .rounds output{font-size:2rem;font-weight:700;min-width:2.2ch;text-align:center}
+.hrcard{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:.9rem 1rem;margin:0 0 1rem}
+.hrcard h2{display:flex;align-items:center;gap:.5rem}.hrcard h2 svg{width:1.1em;height:1.1em;color:#e0393e}
+.hrsum{display:flex;flex-wrap:wrap;gap:.3rem 1.4rem;margin:.5rem 0 .6rem;font-size:1rem;color:var(--mute)}
+.hrsum b{display:block;font-size:1.9rem;line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
+.zr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'l m' 'b b';align-items:center;gap:.2rem .6rem;margin:.5rem 0 .7rem;font-weight:700;font-size:1.05rem}.zr>span:first-child{grid-area:l}.zr .zt{grid-area:b}.zr .zm{grid-area:m}
+.zt{height:1.3rem;border-radius:99px;background:var(--bg);overflow:hidden}.zt i{display:block;height:100%;border-radius:99px}
+.zm{font-variant-numeric:tabular-nums;white-space:nowrap}
 .status{text-align:center;color:var(--mute);font-size:.85rem;margin:.6rem 0 1rem}
 
 .foot{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bar);padding:.6rem max(3vw,10px) calc(.6rem + env(safe-area-inset-bottom))}
@@ -378,7 +385,7 @@ function slotHTML(slot){
 function render(){
   const i=DAYS.indexOf(cur);
   tabs();
-  $('main').innerHTML=`<div class="dayhead"><h1>${NAMES[i]}</h1>${i===todayIdx?'<span class="today">Today</span>':''}</div>`+planHTML()+slotHTML('am')+slotHTML('pm');
+  $('main').innerHTML=`<div class="dayhead"><h1>${NAMES[i]}</h1>${i===todayIdx?'<span class="today">Today</span>':''}</div>`+planHTML()+`<div id="hrCard">${hrCardHTML(cur)}</div>`+slotHTML('am')+slotHTML('pm');
   $('prev').textContent='‹ '+SHORT[(i+6)%7];
   $('next').textContent=SHORT[(i+1)%7]+' ›';
 }
@@ -393,6 +400,7 @@ function go(d,top){
 /* ---------- text for sending ---------- */
 function dayText(d){
   const i=DAYS.indexOf(d),D=state.days[d]||{am:{},pm:{}},out=[NAMES[i].toUpperCase()];
+  const hs=hrSummary(d);if(hs)out.push(hs);
   ['am','pm'].forEach(slot=>{
     const s=D[slot]||{},S=byId(s.s);if(!S)return;
     out.push(`${SLOTS[slot]}${s.t?' at '+s.t:''}: ${S.name}`);
@@ -409,7 +417,7 @@ function dayText(d){
       }
     });
   });
-  if(out.length===1)out.push('Rest day');
+  if(out.length===1||(out.length===2&&hrSummary(d)))out.push('Rest day');
   return out.join('\n');
 }
 function shareText(){return shareScope==='day'?dayText(cur):'MY WEEK\n\n'+DAYS.map(dayText).join('\n\n')}
@@ -566,7 +574,7 @@ $('copy').addEventListener('click',async()=>{
 let armed=false;
 $('newWeek').addEventListener('click',()=>{
   if(!armed){armed=true;$('newWeek').textContent='Tap again to clear all ticks';setTimeout(()=>{if(armed){armed=false;$('newWeek').textContent="Clear this week's ticks (keeps loads)"}},4000);return}
-  armed=false;state.done={};
+  armed=false;state.done={};state.hr={};
   Object.keys(state.loads).forEach(k=>{if(k.split('|')[3]==='r')delete state.loads[k]});
   save();render();fillShare();$('newWeek').textContent='Ticks cleared';
 });
@@ -656,7 +664,6 @@ main.addEventListener('touchend',e=>{
   if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))(dx<0?$('next'):$('prev')).click();
 },{passive:true});
 
-applyZoom();go(cur,false);
 
 /* ---------- native share sheet (WhatsApp, Gmail, Messages…) ---------- */
 if(navigator.share){
@@ -688,6 +695,50 @@ $('bkFile').addEventListener('change',e=>{
   }).catch(()=>bkMsg('That file is not a rehab backup.',true));
 });
 
+/* ---------- heart-rate record for the day ---------- */
+// Stored per weekday as seconds spent at each bpm, so zones follow whatever max heart rate is set.
+const ZBAR=[['Red','#e0393e',90],['Yellow','#f2c230',80],['Green','#2fa84f',70],['Blue','#2f7de1',60],['Grey','#8a96a6',50],['Warm-up','#5b6b80',0]];
+const HEART_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.2 5.4 3.2 1.7-2 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>';
+let hrPrev=0,hrDirty=false;
+const todayKey=()=>DAYS[(new Date().getDay()+6)%7];
+const todayDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function hrRecord(bpm){
+  const now=Date.now(),dt=hrPrev?Math.min(5,(now-hrPrev)/1000):1;hrPrev=now;
+  if(!bpm||bpm<30||bpm>240)return;
+  if(!state.hr||typeof state.hr!=='object')state.hr={};
+  const k=todayKey(),dd=todayDate();
+  let r=state.hr[k];if(!r||r.date!==dd)r=state.hr[k]={date:dd,h:{}};
+  r.h[bpm]=(r.h[bpm]||0)+dt;hrDirty=true;
+}
+function hrStats(d){
+  const r=state.hr&&state.hr[d];if(!r||!r.h)return null;
+  let tot=0,sum=0,max=0;const z={};
+  for(const k in r.h){const b=+k,t=+r.h[k]||0;if(!t)continue;tot+=t;sum+=b*t;if(b>max)max=b;
+    if(state.maxHr){const pct=b/state.maxHr*100,Z=ZBAR.find(x=>pct>=x[2]);z[Z[0]]=(z[Z[0]]||0)+t}}
+  if(tot<10)return null;
+  return {tot,avg:Math.round(sum/tot),max,z,date:r.date};
+}
+const fmtDur=s=>s<60?Math.round(s)+' sec':Math.round(s/60)+' min';
+function hrCardHTML(d){
+  const S=hrStats(d);if(!S)return '';
+  const dt=new Date(S.date+'T12:00:00'),when=dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  let h=`<section class="hrcard" aria-label="Heart rate"><h2>${HEART_SVG}Heart rate</h2><p class="hrsum"><span><b>${S.avg}</b>average</span><span><b>${S.max}</b>highest</span><span><b>${fmtDur(S.tot)}</b>recorded</span></p>`;
+  if(state.maxHr)h+=ZBAR.filter(x=>S.z[x[0]]).map(x=>`<div class="zr"><span>${x[0]}</span><span class="zt"><i style="width:${Math.max(3,Math.round(S.z[x[0]]/S.tot*100))}%;background:${x[1]}"></i></span><span class="zm">${fmtDur(S.z[x[0]])}</span></div>`).join('');
+  else h+='<p class="hint">Set your max heart rate in Menu → Heart rate to see time in each zone.</p>';
+  return h+`<p class="hint">Recorded ${esc(when)}</p></section>`;
+}
+function hrSummary(d){
+  const S=hrStats(d);if(!S)return '';
+  let t=`Heart rate: avg ${S.avg}, max ${S.max}, ${fmtDur(S.tot)}`;
+  if(state.maxHr){const z=ZBAR.filter(x=>S.z[x[0]]).map(x=>`${x[0]} ${fmtDur(S.z[x[0]])}`);if(z.length)t+=` (${z.join(', ')})`}
+  return t;
+}
+function hrFlush(){
+  if(!hrDirty)return;hrDirty=false;save();
+  const el=$('hrCard');if(el&&cur===todayKey())el.innerHTML=hrCardHTML(cur);
+}
+setInterval(hrFlush,10000);
+
 /* ---------- live heart rate from a Bluetooth strap (MZ-3 and others) ---------- */
 const ZONES=[[90,'Red','#e0393e','#fff'],[80,'Yellow','#f2c230','#111'],[70,'Green','#2fa84f','#fff'],[60,'Blue','#2f7de1','#fff'],[50,'Grey','#8a96a6','#111']];
 let hrDev=null,hrChar=null,hrWant=false,hrLast=0,hrWake=null;
@@ -716,7 +767,7 @@ function hrPaint(bpm){
 }
 function onHr(e){
   const v=e.target.value,flags=v.getUint8(0),bpm=(flags&1)?v.getUint16(1,true):v.getUint8(1);
-  hrLast=Date.now();hrPaint(bpm);
+  hrLast=Date.now();hrPaint(bpm);hrRecord(bpm);
 }
 async function hrAttach(){
   const srv=await hrDev.gatt.connect();
@@ -725,7 +776,7 @@ async function hrAttach(){
   hrChar=await svc.getCharacteristic('heart_rate_measurement');
   hrChar.addEventListener('characteristicvaluechanged',onHr);
   await hrChar.startNotifications();
-  hrLast=Date.now();hrView('on');hrPaint(null);hrAwake();
+  hrLast=Date.now();hrPrev=0;hrView('on');hrPaint(null);hrAwake();
 }
 async function hrLost(){
   if(!hrWant)return;
@@ -756,13 +807,14 @@ async function hrStart(){
   }
 }
 function hrStopNow(){
+  hrFlush();
   hrWant=false;
   try{if(hrDev&&hrDev.gatt.connected)hrDev.gatt.disconnect()}catch(e){}
   hrDev=null;hrView('off');hrRelease();
 }
 async function hrAwake(){try{if(navigator.wakeLock&&!hrWake){hrWake=await navigator.wakeLock.request('screen');hrWake.addEventListener('release',()=>{hrWake=null})}}catch(e){}}
 function hrRelease(){try{hrWake&&hrWake.release()}catch(e){}hrWake=null}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hrWant)hrAwake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hrWant)hrAwake();else hrFlush()});
 setInterval(()=>{if(hrWant&&!$('hrLive').hidden&&Date.now()-hrLast>6000)hrPaint(null)},2000);
 if(navigator.bluetooth&&window.isSecureContext){
   $('hr').hidden=false;
@@ -773,6 +825,7 @@ if(navigator.bluetooth&&window.isSecureContext){
 /* ---------- works offline once opened ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 setStatus('Saved on this phone');
+applyZoom();go(cur,false);
 }
 </script>
 </body>
