@@ -157,7 +157,7 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
 .ghost{background:none;border:2px solid var(--line);color:var(--ink)}
 .file{position:relative;cursor:pointer}
 .file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
-.zrow{display:flex;align-items:center;gap:.6rem;margin:0 0 1rem;font-weight:700;font-size:1.1rem}.zrow span{flex:1}.zrow output{min-width:3.4em;text-align:center}
+.zrow{position:sticky;top:-1rem;z-index:2;background:var(--card);padding:.6rem 0;margin-top:-.6rem !important;display:flex;align-items:center;gap:.6rem;margin:0 0 1rem;font-weight:700;font-size:1.1rem}.zrow{font-size:calc(17px * var(--s)) !important}.zrow span{flex:1;white-space:nowrap}.zrow output{min-width:3.2em;text-align:center}.zrow .step{width:calc(54px * var(--s));height:calc(54px * var(--s));font-size:calc(22px * var(--s))}
 .msg{min-height:1.4em;font-weight:700;color:var(--ok);margin:.5rem 0 0}
 .msg.bad{color:var(--org)}
 .hint{font-size:.9rem;color:var(--mute)}
@@ -175,7 +175,7 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
 </header>
 
 <main id="main"></main>
-<p class="status" id="status">Saved on this phone · version 4.5</p>
+<p class="status" id="status">Saved on this phone · version 4.6</p>
 
 <nav class="foot" id="foot" aria-label="Timer and day buttons">
   <section class="timer" id="timer" hidden aria-label="Timer">
@@ -302,7 +302,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
 
 <script>
 {
-const APP_VERSION='4.5 (11 Dec 2026)';
+const APP_VERSION='4.6 (11 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
