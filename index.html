@@ -1378,7 +1378,12 @@ if(navigator.bluetooth&&window.isSecureContext){
 }else{$('hrNo').hidden=false;$('hrSet').hidden=true}
 
 /* ---------- works offline once opened ---------- */
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  // when a newer version takes over, reload once so it shows straight away
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;reloaded=true;location.reload()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+}
 setStatus('Saved on this phone · version '+APP_VERSION.split(' ')[0]);
 $('ver').textContent='App version '+APP_VERSION;
 weekCheck();
