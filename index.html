@@ -102,6 +102,10 @@ input,select,textarea{font-size:1.1rem;background:var(--bg);border:2px solid var
 .zr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'l m' 'b b';align-items:center;gap:.2rem .6rem;margin:.5rem 0 .7rem;font-weight:700;font-size:1.05rem}.zr>span:first-child{grid-area:l}.zr .zt{grid-area:b}.zr .zm{grid-area:m}
 .zt{height:1.3rem;border-radius:99px;background:var(--bg);overflow:hidden}.zt i{display:block;height:100%;border-radius:99px}
 .zm{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mv{margin-top:1.2rem;padding-top:1rem;border-top:2px solid var(--line)}
+.mv h3{margin:0;font-size:1.2rem}
+.acts.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
+.ver{text-align:center;color:var(--mute);font-size:.85rem;margin:.8rem 0 0}
 .status{text-align:center;color:var(--mute);font-size:.85rem;margin:.6rem 0 1rem}
 
 .foot{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bar);padding:.6rem max(3vw,10px) calc(.6rem + env(safe-area-inset-bottom))}
@@ -235,11 +239,13 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
     </div>
 
     <div class="acts"><button class="big ghost" id="close">Close</button></div>
+    <p class="ver" id="ver"></p>
   </div>
 </div>
 
 <script>
 {
+const APP_VERSION='4 (11 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -377,6 +383,14 @@ function slotHTML(slot){
     h+=`<h2>${SLOTS[slot]}</h2><label class="tm">Time<input type="time" data-time="${slot}" value="${esc(s.t)}"></label>
     <label class="pick">Session<select data-sess="${slot}">${opts.map(o=>`<option value="${esc(o[0])}"${o[0]===s.s?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>
     <div class="acts"><button class="big em" data-edit="${slot}" data-close="1">Done</button></div>`;
+    if(S){
+      const nd=DAYS[(DAYS.indexOf(cur)+1)%7];
+      h+=`<div class="mv"><h3>Move or copy this session</h3>
+      <label class="pick">To day<select data-mvday="${slot}">${DAYS.map((d,i)=>`<option value="${d}"${d===nd?' selected':''}>${NAMES[i]}</option>`).join('')}</select></label>
+      <label class="pick">Time of day<select data-mvslot="${slot}">${Object.keys(SLOTS).map(k=>`<option value="${k}"${k===slot?' selected':''}>${SLOTS[k]}</option>`).join('')}</select></label>
+      <p class="hint" data-mvnote="${slot}"></p>
+      <div class="acts two"><button class="big cp" data-move="${slot}">Move</button><button class="big ghost" data-copy="${slot}">Copy</button></div></div>`;
+    }
   }else{
     h+=`<div class="sh"><div><p class="when">${SLOTS[slot]}${s.t?' · '+esc(s.t):''}</p><h2>${nb(S.name)}</h2></div><button class="chg" data-edit="${slot}">Change</button></div>`+exHTML(slot,S);
   }
@@ -516,9 +530,33 @@ main.addEventListener('input',e=>{
   if(t.dataset.load!==undefined){state.loads[t.dataset.load]=t.value.trim();save()}
   else if(t.dataset.time){day(cur)[t.dataset.time].t=t.value;save()}
 });
+function mvNote(slot){
+  const n=main.querySelector(`[data-mvnote="${slot}"]`);if(!n)return;
+  const d=main.querySelector(`[data-mvday="${slot}"]`).value,sl=main.querySelector(`[data-mvslot="${slot}"]`).value;
+  const T=(state.days[d]||{})[sl],TS=T&&byId(T.s),place=NAMES[DAYS.indexOf(d)]+' '+SLOTS[sl].toLowerCase();
+  if(d===cur&&sl===slot)n.textContent='That is where it is now. Pick another day or time.';
+  else if(TS)n.textContent=`${place} already has ${TS.name}. Move will swap them over. Copy will replace it.`;
+  else n.textContent=`${place} is free.`;
+}
+function moveSlot(fd,fs,td,ts,copy){
+  const pa=fd+'|'+fs+'|',pb=td+'|'+ts+'|',A=Object.assign({},day(fd)[fs]),B=Object.assign({},day(td)[ts]);
+  const loads={},done={};
+  for(const k in state.loads){const v=state.loads[k];
+    if(copy){if(k.startsWith(pb))continue;loads[k]=v;if(k.startsWith(pa))loads[pb+k.slice(pa.length)]=v}
+    else if(k.startsWith(pa))loads[pb+k.slice(pa.length)]=v;else if(k.startsWith(pb))loads[pa+k.slice(pb.length)]=v;else loads[k]=v}
+  for(const k in state.done){const v=state.done[k];
+    if(copy){if(!k.startsWith(pb))done[k]=v}
+    else if(k.startsWith(pa))done[pb+k.slice(pa.length)]=v;else if(k.startsWith(pb))done[pa+k.slice(pb.length)]=v;else done[k]=v}
+  state.loads=loads;state.done=done;
+  day(td)[ts]=A;
+  if(!copy)day(fd)[fs]=B.s?B:{s:'',t:''};
+  save();editing={am:false,pm:false};go(td);
+  const el=$('slot-'+ts);if(el)el.scrollIntoView({block:'start'});
+}
 main.addEventListener('change',e=>{
   const t=e.target;
-  if(t.dataset.sess){day(cur)[t.dataset.sess].s=t.value;save()}
+  if(t.dataset.mvday||t.dataset.mvslot){mvNote(t.dataset.mvday||t.dataset.mvslot);return}
+  if(t.dataset.sess){day(cur)[t.dataset.sess].s=t.value;save();const y=window.scrollY;render();window.scrollTo(0,y)}
   else if(t.dataset.time){day(cur)[t.dataset.time].t=t.value;save()}
 });
 main.addEventListener('click',e=>{
@@ -527,8 +565,13 @@ main.addEventListener('click',e=>{
   if(b.dataset.edit){
     const sl=b.dataset.edit;editing[sl]=!b.dataset.close;render();
     const el=$('slot-'+sl);if(el)el.scrollIntoView({block:'start'});
-    if(editing[sl]){const s=main.querySelector(`select[data-sess="${sl}"]`);if(s)s.focus()}
+    if(editing[sl]){const s=main.querySelector(`select[data-sess="${sl}"]`);if(s)s.focus();mvNote(sl)}
     return;
+  }
+  if(b.dataset.move||b.dataset.copy){
+    const sl=b.dataset.move||b.dataset.copy,td=main.querySelector(`[data-mvday="${sl}"]`).value,ts=main.querySelector(`[data-mvslot="${sl}"]`).value;
+    if(td===cur&&ts===sl)return;
+    moveSlot(cur,sl,td,ts,!!b.dataset.copy);return;
   }
   if(b.dataset.jump){const el=$('slot-'+b.dataset.jump);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});return}
   if(b.dataset.done){
@@ -825,6 +868,7 @@ if(navigator.bluetooth&&window.isSecureContext){
 /* ---------- works offline once opened ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 setStatus('Saved on this phone');
+$('ver').textContent='App version '+APP_VERSION;
 applyZoom();go(cur,false);
 }
 </script>
