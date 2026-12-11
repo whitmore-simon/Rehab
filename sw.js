@@ -1,5 +1,5 @@
 // Keeps the app working offline. Change the version number whenever you upload a new index.html.
-const CACHE = 'rehab-v8';
+const CACHE = 'rehab-v9';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

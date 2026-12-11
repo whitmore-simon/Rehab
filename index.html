@@ -124,9 +124,9 @@ input,select,textarea{font-size:1.1rem;background:var(--bg);border:2px solid var
 .timer.ready .tt{color:#fff}
 .timer.fin{background:#1b6b38;border-color:#6fdc97}.timer.fin .tt{color:#fff}
 
-.sheet{position:fixed;inset:0;z-index:10;background:#000b;display:flex;align-items:flex-end;justify-content:center}
+.sheet{position:fixed;inset:0;height:100%;height:100dvh;z-index:10;background:#000b;display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
-.panel{background:var(--card);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:1rem max(4vw,14px) calc(1.4rem + env(safe-area-inset-bottom))}
+.panel{background:var(--card);width:100%;max-width:760px;max-height:94vh;max-height:94dvh;max-height:calc(var(--vvh,94dvh) * .94);overflow:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:1rem max(4vw,14px) calc(1.4rem + env(safe-area-inset-bottom))}
 .panel h2{margin:.6rem 0 .6rem}
 .panel p{margin:.4rem 0}
 .seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem;margin-bottom:.7rem}
@@ -175,7 +175,7 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
 </header>
 
 <main id="main"></main>
-<p class="status" id="status">Saved on this phone · version 4.4</p>
+<p class="status" id="status">Saved on this phone · version 4.5</p>
 
 <nav class="foot" id="foot" aria-label="Timer and day buttons">
   <section class="timer" id="timer" hidden aria-label="Timer">
@@ -302,7 +302,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
 
 <script>
 {
-const APP_VERSION='4.4 (11 Dec 2026)';
+const APP_VERSION='4.5 (11 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -687,7 +687,10 @@ function view(which){
   if(which==='weight')wBuild();
 }
 $('tabWeight').addEventListener('click',()=>view('weight'));
-$('menu').addEventListener('click',()=>{shareScope='day';fillShare();view('send');$('newWeek').textContent="Clear this week's ticks (keeps loads)";$('sheet').hidden=false;$('tabSend').focus()});
+$('menu').addEventListener('click',()=>{shareScope='day';fillShare();view('send');$('newWeek').textContent="Clear this week's ticks (keeps loads)";$('sheet').hidden=false;fitSheet();$('sheet').querySelector('.panel').scrollTop=0;$('tabSend').focus({preventScroll:true})});
+/* keep the menu inside the part of the screen you can actually see */
+function fitSheet(){const h=(window.visualViewport&&visualViewport.height)||innerHeight;document.documentElement.style.setProperty('--vvh',h+'px')}
+if(window.visualViewport)visualViewport.addEventListener('resize',fitSheet);addEventListener('resize',fitSheet);fitSheet();
 $('tabSend').addEventListener('click',()=>view('send'));
 $('tabProg').addEventListener('click',()=>view('prog'));
 const closeSheet=()=>{$('sheet').hidden=true;$('menu').focus()};
