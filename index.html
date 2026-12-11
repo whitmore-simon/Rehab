@@ -47,6 +47,7 @@ button:disabled{opacity:.45;cursor:default}
 .hrl b{font-size:calc(42px * var(--s));line-height:1;font-variant-numeric:tabular-nums}
 .hrl .u{font-weight:700;font-size:calc(15px * var(--s))}
 .hrl .z small{display:block;font-weight:400;opacity:.9;font-size:.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em;margin-left:auto}
+.hrl.nosig .u{display:none}.hrl.nosig b{font-size:calc(28px * var(--s))}.hrl.nosig .z{font-weight:400}
 .hrl .z{flex:1;text-align:right;font-weight:700;font-size:calc(min(16px,4.2vw) * var(--s));line-height:1.15}
 .hrl button{flex:none;min-height:46px;min-width:46px;padding:0 .6rem;border-radius:10px;border:2px solid currentColor;background:none;color:inherit;font-weight:700;font-size:calc(14px * var(--s))}
 @media (prefers-reduced-motion:no-preference){.hrl.beat svg{animation:beat var(--bt,1s) ease-in-out infinite}@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.22)}30%{transform:scale(1)}}}
@@ -175,7 +176,7 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
 </header>
 
 <main id="main"></main>
-<p class="status" id="status">Saved on this phone · version 4.6</p>
+<p class="status" id="status">Saved on this phone · version 4.7</p>
 
 <nav class="foot" id="foot" aria-label="Timer and day buttons">
   <section class="timer" id="timer" hidden aria-label="Timer">
@@ -302,7 +303,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
 
 <script>
 {
-const APP_VERSION='4.6 (11 Dec 2026)';
+const APP_VERSION='4.7 (11 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -1052,9 +1053,10 @@ function hrPaint(bpm){
     const pct=Math.round(bpm/state.maxHr*100),z=ZONES.find(z=>pct>=z[0]);
     if(z){zc=z[2];zt=z[3];label=z[1]+' zone<br>'+pct+'%'}else label='Warm-up<br>'+pct+'%';
   }else if(!bpm)label='No signal';
+  if(!bpm&&hrDev){const n=(DEVS()[hrDev.id]||{}).n||hrDev.name||'';if(n)label='No signal from<br>'+esc(n)}
   live.style.setProperty('--zc',zc);live.style.setProperty('--zt',zt);
   $('hrZone').innerHTML=label; // built only from numbers and fixed words
-  live.classList.toggle('beat',!!bpm);
+  live.classList.toggle('beat',!!bpm);live.classList.toggle('nosig',!bpm);
   if(bpm)live.style.setProperty('--bt',(60/bpm).toFixed(2)+'s');
 }
 function onHr(e){
