@@ -102,6 +102,7 @@ input,select,textarea{font-size:1.1rem;background:var(--bg);border:2px solid var
 .zr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'l m' 'b b';align-items:center;gap:.2rem .6rem;margin:.5rem 0 .7rem;font-weight:700;font-size:1.05rem}.zr>span:first-child{grid-area:l}.zr .zt{grid-area:b}.zr .zm{grid-area:m}
 .zt{height:1.3rem;border-radius:99px;background:var(--bg);overflow:hidden}.zt i{display:block;height:100%;border-radius:99px}
 .zm{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbtn.done{background:var(--ok);border-color:var(--ok);color:var(--card)}
 .mv{margin-top:1.2rem;padding-top:1rem;border-top:2px solid var(--line)}
 .mv h3{margin:0;font-size:1.2rem}
 .acts.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
@@ -154,7 +155,7 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
 </header>
 
 <main id="main"></main>
-<p class="status" id="status">Saved on this phone · version 4.1</p>
+<p class="status" id="status">Saved on this phone · version 4.2</p>
 
 <nav class="foot" id="foot" aria-label="Timer and day buttons">
   <section class="timer" id="timer" hidden aria-label="Timer">
@@ -245,7 +246,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
 
 <script>
 {
-const APP_VERSION='4.1 (11 Dec 2026)';
+const APP_VERSION='4.2 (11 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -306,7 +307,13 @@ function migrate(){
 migrate();
 
 const prog=()=>(state.prog&&state.prog.length)?state.prog:DEFAULT;
-const byId=id=>id?prog().find(S=>S.id===id):null;
+const CARDIO={id:'cardio',name:'Cardio',kind:'cardio',note:'',circ:{},items:[]};
+const ACTS=['Bike','Treadmill','Cross trainer','Rower','Stair climber','Walk','Swim','Other'];
+const byId=id=>id==='cardio'?CARDIO:id?prog().find(S=>S.id===id):null;
+// cardio activities for a slot, kept as one entry in loads so move/copy carry them
+const cdKey=(d,slot)=>[d,slot,'cardio','list','L'].join('|');
+function cdList(d,slot){try{const v=JSON.parse(state.loads[cdKey(d,slot)]||'[]');if(Array.isArray(v)&&v.length)return v}catch(e){}return [{a:'Bike',lv:'',m:''}]}
+function cdSet(slot,list){state.loads[cdKey(cur,slot)]=JSON.stringify(list);save()}
 const startHash=(location.hash||'').slice(1);
 let cur=DAYS.includes(startHash)?startHash:DAYS[todayIdx];
 let editing={am:false,pm:false},shareScope='day',ref=null,saveT=null,writing=false,again=false;
@@ -343,7 +350,7 @@ function tabs(){
 function planHTML(){
   const D=day(cur);
   const rows=['am','pm'].map(sl=>{const S=byId(D[sl].s);if(!S)return '';
-    return `<li><button data-jump="${sl}"><b>${esc(D[sl].t)||sl.toUpperCase()}</b><span>${nb(S.name)}<small>${SLOTS[sl]} · ${S.items.length} exercises</small></span></button></li>`}).join('');
+    return `<li><button data-jump="${sl}"><b>${esc(D[sl].t)||sl.toUpperCase()}</b><span>${nb(S.name)}<small>${SLOTS[sl]} · ${S.kind==='cardio'?cdList(cur,sl).map(c=>c.a).join(', '):S.items.length+' exercises'}</small></span></button></li>`}).join('');
   return rows?`<ol class="plan" aria-label="What to do">${rows}</ol>`:`<p class="rest">Rest day: nothing planned.</p>`;
 }
 function loadIn(slot,S,it){
@@ -360,7 +367,20 @@ function itemHTML(slot,S,it){
     return `<button class="pill${d?' done':''}" data-done="${esc(k)}" aria-pressed="${d}" aria-label="Set ${j+1} done">${j+1}</button>`}).join('')}<small>Tap a number when that set is done</small></div>`;
   return h+'</article>';
 }
+function cardioHTML(slot){
+  const list=cdList(cur,slot);
+  return list.map((c,i)=>{
+    const dk=key(slot,'cardio',i,0),dn=!!state.done[dk],m=parseFloat(c.m)||0;
+    return `<article class="ex"><label class="pick">Exercise<select data-cd="${slot}" data-i="${i}" data-f="a">${ACTS.map(a=>`<option${a===c.a?' selected':''}>${a}</option>`).join('')}</select></label>
+    <div class="tools"><label class="ld">Level<input inputmode="decimal" autocomplete="off" data-cd="${slot}" data-i="${i}" data-f="lv" value="${esc(c.lv)}"></label>
+    <label class="ld">Time<input inputmode="numeric" autocomplete="off" data-cd="${slot}" data-i="${i}" data-f="m" value="${esc(c.m)}"><span>min</span></label></div>
+    <div class="tools">${m>0?`<button class="tbtn" data-timer="${Math.round(m*60)}" data-name="${esc(c.a)}">${CLOCK}Start ${m} min timer</button>`:''}
+    <button class="tbtn dn${dn?' done':''}" data-done="${esc(dk)}" aria-pressed="${dn}">${dn?'✓ Done':'Mark done'}</button>
+    ${list.length>1?`<button class="chg" data-cddel="${slot}" data-i="${i}">Remove</button>`:''}</div></article>`;
+  }).join('')+`<button class="add" data-cdadd="${slot}"><b aria-hidden="true">+</b>Add another exercise</button>`;
+}
 function exHTML(slot,S){
+  if(S.kind==='cardio')return cardioHTML(slot);
   let h=S.note?`<div class="note"><b>How to do it:</b> ${esc(S.note)}</div>`:'';
   h+=S.items.filter(it=>!it.g).map(it=>itemHTML(slot,S,it)).join('');
   const groups=[...new Set(S.items.filter(it=>it.g).map(it=>it.g))];
@@ -379,7 +399,7 @@ function slotHTML(slot){
   if(!S&&!editing[slot])return `<button class="add" data-edit="${slot}"><b aria-hidden="true">+</b>Add ${SLOTS[slot].toLowerCase()} session</button>`;
   let h=`<section class="slot${S?' on':''}" id="slot-${slot}">`;
   if(editing[slot]){
-    const opts=[['','Nothing planned']].concat(prog().map(P=>[P.id,P.name]));
+    const opts=[['','Nothing planned']].concat(prog().map(P=>[P.id,P.name]),[[CARDIO.id,CARDIO.name]]);
     h+=`<h2>${SLOTS[slot]}</h2><label class="tm">Time<input type="time" data-time="${slot}" value="${esc(s.t)}"></label>
     <label class="pick">Session<select data-sess="${slot}">${opts.map(o=>`<option value="${esc(o[0])}"${o[0]===s.s?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>
     <div class="acts"><button class="big em" data-edit="${slot}" data-close="1">Done</button></div>`;
@@ -420,6 +440,10 @@ function dayText(d){
     out.push(`${SLOTS[slot]}${s.t?' at '+s.t:''}: ${S.name}`);
     const k=(a,b)=>[d,slot,S.id,a,b].join('|');
     let lastG=null;
+    if(S.kind==='cardio')cdList(d,slot).forEach((c,i)=>{
+      const bits=[c.lv?'level '+c.lv:'',c.m?c.m+' min':''].filter(Boolean).join(', ');
+      out.push(`• ${c.a}${bits?': '+bits:''}${state.done[[d,slot,'cardio',i,0].join('|')]?' ✓ done':''}`);
+    });
     S.items.forEach(it=>{
       const L=getLoad(d,slot,S.id,it.id),ld=L?(it.lt==='text'?` (${L})`:` @ ${L}kg`):'';
       if(it.g){
@@ -485,7 +509,7 @@ function parseProg(txt){
     const f=p.f,d=DAYS.find(x=>(f[0]||'').toLowerCase().startsWith(x));
     const name=f.slice(2).filter(x=>!/^\d{1,2}[:.]\d{2}$/.test(x)).pop()||'';
     if(!d)errs.push(`PLAN line ${p.ln}: day not recognised`);
-    else if(!/^(rest|none)$/i.test(name)&&!out.find(P=>P.name.toLowerCase()===name.toLowerCase()))errs.push(`PLAN line ${p.ln}: no session called "${name}"`);
+    else if(!/^(rest|none|cardio)$/i.test(name)&&!out.find(P=>P.name.toLowerCase()===name.toLowerCase()))errs.push(`PLAN line ${p.ln}: no session called "${name}"`);
   });
   return {prog:out,plan,errs};
 }
@@ -510,8 +534,8 @@ function applyImport(r){
     let id=o?o.id:slug(S.name);while(used[id])id+='-2';used[id]=1;S.id=id;
   });
   ensureIds(r.prog);
-  const byName=n=>r.prog.find(S=>S.name.toLowerCase()===String(n||'').toLowerCase());
-  DAYS.forEach(d=>{const D=state.days[d];if(!D)return;['am','pm'].forEach(sl=>{const o=old.find(x=>x.id===D[sl].s),n=o&&byName(o.name);if(!n)D[sl]={s:'',t:''}})});
+  const byName=n=>/^cardio$/i.test(String(n||'').trim())?CARDIO:r.prog.find(S=>S.name.toLowerCase()===String(n||'').toLowerCase());
+  DAYS.forEach(d=>{const D=state.days[d];if(!D)return;['am','pm'].forEach(sl=>{if(D[sl].s==='cardio')return;const o=old.find(x=>x.id===D[sl].s),n=o&&byName(o.name);if(!n)D[sl]={s:'',t:''}})});
   r.plan.forEach(p=>{
     const f=p.f,d=DAYS.find(x=>(f[0]||'').toLowerCase().startsWith(x));if(!d)return;
     const sl=/^(pm|after|even|eve)/i.test(f[1]||'')?'pm':'am';
@@ -527,7 +551,8 @@ function applyImport(r){
 const main=$('main');
 main.addEventListener('input',e=>{
   const t=e.target;
-  if(t.dataset.load!==undefined){state.loads[t.dataset.load]=t.value.trim();save()}
+  if(t.dataset.cd){const l=cdList(cur,t.dataset.cd);l[+t.dataset.i][t.dataset.f]=t.value.trim();cdSet(t.dataset.cd,l)}
+  else if(t.dataset.load!==undefined){state.loads[t.dataset.load]=t.value.trim();save()}
   else if(t.dataset.time){day(cur)[t.dataset.time].t=t.value;save()}
 });
 function mvNote(slot){
@@ -555,6 +580,8 @@ function moveSlot(fd,fs,td,ts,copy){
 }
 main.addEventListener('change',e=>{
   const t=e.target;
+  if(t.dataset.cd){const l=cdList(cur,t.dataset.cd);l[+t.dataset.i][t.dataset.f]=t.value.trim();cdSet(t.dataset.cd,l);
+    if(t.dataset.f!=='lv'){const y=window.scrollY;render();window.scrollTo(0,y)}return}
   if(t.dataset.mvday||t.dataset.mvslot){mvNote(t.dataset.mvday||t.dataset.mvslot);return}
   if(t.dataset.sess){day(cur)[t.dataset.sess].s=t.value;save();const y=window.scrollY;render();window.scrollTo(0,y)}
   else if(t.dataset.time){day(cur)[t.dataset.time].t=t.value;save()}
@@ -568,6 +595,11 @@ main.addEventListener('click',e=>{
     if(editing[sl]){const s=main.querySelector(`select[data-sess="${sl}"]`);if(s)s.focus();mvNote(sl)}
     return;
   }
+  if(b.dataset.cdadd||b.dataset.cddel){
+    const sl=b.dataset.cdadd||b.dataset.cddel,l=cdList(cur,sl);
+    if(b.dataset.cdadd)l.push({a:l[l.length-1].a,lv:'',m:''});else l.splice(+b.dataset.i,1);
+    cdSet(sl,l);const y=window.scrollY;render();window.scrollTo(0,y);return;
+  }
   if(b.dataset.move||b.dataset.copy){
     const sl=b.dataset.move||b.dataset.copy,td=main.querySelector(`[data-mvday="${sl}"]`).value,ts=main.querySelector(`[data-mvslot="${sl}"]`).value;
     if(td===cur&&ts===sl)return;
@@ -577,7 +609,7 @@ main.addEventListener('click',e=>{
   if(b.dataset.done){
     const k=b.dataset.done,v=!state.done[k];
     if(v)state.done[k]=true;else delete state.done[k];
-    b.classList.toggle('done',v);b.setAttribute('aria-pressed',v);save();
+    b.classList.toggle('done',v);b.setAttribute('aria-pressed',v);if(b.classList.contains('dn'))b.textContent=v?'✓ Done':'Mark done';save();
   }else if(b.dataset.step){
     const k=b.dataset.step,n=Math.max(0,(+state.loads[k]||0)+(+b.dataset.d));
     state.loads[k]=String(n);
