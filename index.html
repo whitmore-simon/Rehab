@@ -39,12 +39,14 @@ button:disabled{opacity:.45;cursor:default}
 
 .hr{max-width:760px;margin:.5rem auto 0}
 .hr[hidden],.hrc[hidden],.hrl[hidden]{display:none}
-.hrc{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:48px;border-radius:12px;border:2px dashed #ffffff80;background:none;color:#fff;font-weight:700;font-size:calc(min(17px,4.4vw) * var(--s))}
+.hrc small{flex-basis:100%;text-align:center;font-weight:400;opacity:.85;font-size:.85em;line-height:1.2}.hrc small:empty{display:none}
+.hrc{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.1rem .5rem;padding:.3rem .5rem;width:100%;min-height:48px;border-radius:12px;border:2px dashed #ffffff80;background:none;color:#fff;font-weight:700;font-size:calc(min(17px,4.4vw) * var(--s))}
 .hrc svg{width:1.3em;height:1.3em;color:#ff7b7b}
 .hrl{display:flex;align-items:center;gap:.6rem;border-radius:12px;padding:.25rem .5rem .25rem .8rem;background:var(--zc,#33475f);color:var(--zt,#fff);min-height:62px;transition:background-color .4s}
 .hrl svg{width:calc(30px * var(--s));height:calc(30px * var(--s));flex:none}
 .hrl b{font-size:calc(42px * var(--s));line-height:1;font-variant-numeric:tabular-nums}
 .hrl .u{font-weight:700;font-size:calc(15px * var(--s))}
+.hrl .z small{display:block;font-weight:400;opacity:.9;font-size:.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em;margin-left:auto}
 .hrl .z{flex:1;text-align:right;font-weight:700;font-size:calc(min(16px,4.2vw) * var(--s));line-height:1.15}
 .hrl button{flex:none;min-height:46px;min-width:46px;padding:0 .6rem;border-radius:10px;border:2px solid currentColor;background:none;color:inherit;font-weight:700;font-size:calc(14px * var(--s))}
 @media (prefers-reduced-motion:no-preference){.hrl.beat svg{animation:beat var(--bt,1s) ease-in-out infinite}@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.22)}30%{transform:scale(1)}}}
@@ -167,13 +169,13 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
 <header class="top">
   <nav class="tabs" id="tabs" aria-label="Days of the week"></nav>
   <div class="hr" id="hr" hidden>
-    <button class="hrc" id="hrBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.2 5.4 3.2 1.7-2 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>Connect heart-rate strap</button>
+    <button class="hrc" id="hrBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.2 5.4 3.2 1.7-2 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg><span id="hrLab">Connect heart-rate strap</span><small id="hrHint"></small></button>
     <div class="hrl" id="hrLive" hidden role="status" aria-live="off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.2 5.4 3.2 1.7-2 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.2C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg><b id="hrBpm">--</b><span class="u">bpm</span><span class="z" id="hrZone"></span><button id="hrStop" aria-label="Disconnect heart-rate strap">Stop</button></div>
   </div>
 </header>
 
 <main id="main"></main>
-<p class="status" id="status">Saved on this phone · version 4.3</p>
+<p class="status" id="status">Saved on this phone · version 4.4</p>
 
 <nav class="foot" id="foot" aria-label="Timer and day buttons">
   <section class="timer" id="timer" hidden aria-label="Timer">
@@ -220,6 +222,7 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
         <label class="tm">Max heart rate<input type="number" inputmode="numeric" id="maxHr" min="100" max="230" placeholder="e.g. 175"></label>
         <p class="hint">Used for the Myzone-style colours: grey 50%, blue 60%, green 70%, yellow 80%, red 90% of your max. Leave it blank to just see the number.</p>
         <p class="hint">MZ-3 tip: the strap can only talk to one phone app at a time. Make sure the Myzone app isn't connected to it, then tap "Connect heart-rate strap". Open the Myzone app afterwards to upload your workout.</p>
+        <p class="hint">Garmin watch: turn on <b>Broadcast Heart Rate</b> on the watch first (usually under Wrist Heart Rate in the watch's settings or controls menu), then tap "Connect heart-rate strap" and pick the watch.</p>
       </div>
       <p class="hint" id="hrNo" hidden>Live heart rate needs Chrome on an Android phone, opened from the web address (not inside another app).</p>
 
@@ -299,7 +302,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
 
 <script>
 {
-const APP_VERSION='4.3 (11 Dec 2026)';
+const APP_VERSION='4.4 (11 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -820,7 +823,7 @@ $('bkFile').addEventListener('change',e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   f.text().then(t=>{
     const d=JSON.parse(t);if(!d||typeof d.days!=='object')throw new Error('not a backup');
-    state=Object.assign({days:{},loads:{},done:{},z:1,u:0},d);migrate();save();applyZoom();render();paintMax();
+    state=Object.assign({days:{},loads:{},done:{},z:1,u:0},d);migrate();save();applyZoom();render();paintMax();paintDevs();
     bkMsg('Backup restored.');
   }).catch(()=>bkMsg('That file is not a rehab backup.',true));
 });
@@ -1026,10 +1029,19 @@ paintMax();
 function hrView(mode,msg){
   $('hrBtn').hidden=mode==='on';$('hrLive').hidden=mode!=='on';
   const lab={off:'Connect heart-rate strap',busy:'Connecting…',lost:'Strap lost, reconnecting…'}[mode];
-  if(lab)$('hrBtn').lastChild.textContent=msg||lab;
+  if(lab)$('hrLab').textContent=msg||lab;
   $('hrBtn').disabled=mode==='busy'||mode==='lost';
 }
+const DEVS=()=>state.hrDevs&&typeof state.hrDevs==='object'?state.hrDevs:(state.hrDevs={});
+const kind=n=>/mz-?\d|myzone/i.test(n)?'Myzone strap':/forerunner|fenix|venu|vivo|epix|instinct|garmin|enduro|approach|descent|marq|bounce|lily/i.test(n)?'Garmin watch':'heart-rate device';
+const devName=id=>{const d=DEVS()[id];return d?kind(d.n):''};
+function paintDevs(){
+  const l=Object.values(DEVS()).map(d=>`${d.n} (${kind(d.n)})`);
+  $('hrHint').textContent=l.length?'Look for: '+l.join(' or '):'';
+}
+let hrBpm=null;
 function hrPaint(bpm){
+  hrBpm=bpm;
   const live=$('hrLive');
   $('hrBpm').textContent=bpm||'--';
   let zc='#33475f',zt='#fff',label='';
@@ -1069,6 +1081,7 @@ async function hrStart(){
   try{
     hrDev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
     hrDev.addEventListener('gattserverdisconnected',hrLost);
+    if(!DEVS()[hrDev.id]){DEVS()[hrDev.id]={n:hrDev.name||'Heart-rate device',f:''};save();paintDevs()}
     hrWant=true;await hrAttach();
   }catch(e){
     hrWant=false;
@@ -1104,6 +1117,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 setStatus('Saved on this phone · version '+APP_VERSION.split(' ')[0]);
 $('ver').textContent='App version '+APP_VERSION;
 applyZoom();go(cur,false);
+paintDevs();
 }
 </script>
 </body>
