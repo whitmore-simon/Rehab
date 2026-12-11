@@ -349,7 +349,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
   <p class="ver" id="ver"></p>
 </section>
 
-<p class="status" id="status">Saved on this phone · version 5.0</p>
+<p class="status" id="status">Saved on this phone · version 5.1</p>
 
 <nav class="foot" id="foot" aria-label="Sections">
   <section class="timer" id="timer" hidden aria-label="Timer">
@@ -367,7 +367,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
 
 <script>
 {
-const APP_VERSION='5.0 (11 Dec 2026)';
+const APP_VERSION='5.1 (11 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -437,7 +437,7 @@ function cdList(d,slot){try{const v=JSON.parse(state.loads[cdKey(d,slot)]||'[]')
 function cdSet(slot,list){state.loads[cdKey(cur,slot)]=JSON.stringify(list);save()}
 const startHash=(location.hash||'').slice(1);
 let cur=DAYS.includes(startHash)?startHash:DAYS[todayIdx];
-let editing={am:false,pm:false},shareScope='day',ref=null,saveT=null,writing=false,again=false;
+let resetOpen=false,editing={am:false,pm:false},shareScope='day',ref=null,saveT=null,writing=false,again=false;
 
 const day=d=>state.days[d]||(state.days[d]={am:{s:'',t:''},pm:{s:'',t:''}});
 const key=(slot,sid,eid,j)=>[cur,slot,sid,eid,j].join('|');
@@ -548,11 +548,19 @@ function render(){
   const due=bkDue(),D=day(cur);
   $('main').innerHTML=(due?`<div class="banner"><p><b>Time for a backup</b><br>It's been ${due} days since your last one.</p><div class="acts two"><button class="big em" data-bknow="1">Back up now</button><button class="big ghost" data-bklater="1">Later</button></div></div>`:'')
     +`<div class="dayhead"><h1>${NAMES[i]}</h1>${i===todayIdx?'<span class="today">Today</span>':''}</div>`+planHTML()+`<div id="hrCard">${hrCardHTML(cur)}</div>`+slotHTML('am')+slotHTML('pm')
-    +((byId(D.am.s)||byId(D.pm.s))?`<div class="acts"><button class="big ghost" data-sendday="1">Send this day…</button></div>`:'');
+    +((byId(D.am.s)||byId(D.pm.s))?`<div class="acts"><button class="big ghost" data-sendday="1">Send this day…</button></div>`:'')
+    +(resetOpen?`<section class="slot" id="resetBox"><h2>Reset ${NAMES[i]}</h2><p class="hint">Choose what to clear from ${NAMES[i]}. Other days are not touched.</p>
+      <label class="sw"><input type="checkbox" data-rs="ticks" checked>Ticked sets, rounds and cardio done</label>
+      <label class="sw"><input type="checkbox" data-rs="hr" checked>Heart-rate summary</label>
+      <label class="sw"><input type="checkbox" data-rs="notes" checked>Pain, effort and notes</label>
+      <label class="sw"><input type="checkbox" data-rs="loads">Weights and levels typed in</label>
+      <label class="sw"><input type="checkbox" data-rs="plan">The planned sessions and times</label>
+      <div class="acts two"><button class="big cp" data-resetgo="1">Reset ${NAMES[i]}</button><button class="big ghost" data-resetopen="0">Cancel</button></div></section>`
+      :`<div class="acts"><button class="big ghost" data-resetopen="1">Reset this day…</button></div>`);
 }
 function go(d,top){
   if(!DAYS.includes(d))return;
-  if(d!==cur)editing={am:false,pm:false};
+  if(d!==cur){editing={am:false,pm:false};resetOpen=false}
   cur=d;render();
   try{if(location.hash.slice(1)!==d)history.replaceState(null,'','#'+d)}catch(e){}
   if(top!==false)window.scrollTo(0,0);
@@ -688,6 +696,18 @@ main.addEventListener('input',e=>{
   else if(t.dataset.time){day(cur)[t.dataset.time].t=t.value;save()}
   else if(t.dataset.note){noteRec(t.dataset.note).c=t.value;save()}
 });
+function resetDay(d,o){
+  const p=d+'|';
+  if(o.ticks){
+    for(const k in state.done)if(k.startsWith(p))delete state.done[k];
+    for(const k in state.loads)if(k.startsWith(p)&&k.split('|')[3]==='r')delete state.loads[k];
+  }
+  if(o.loads)for(const k in state.loads)if(k.startsWith(p)&&k.split('|')[3]!=='r')delete state.loads[k];
+  if(o.hr&&state.hr)delete state.hr[d];
+  if(o.notes&&state.notes){delete state.notes[dateOf(d)+'|am'];delete state.notes[dateOf(d)+'|pm']}
+  if(o.plan)state.days[d]={am:{s:'',t:''},pm:{s:'',t:''}};
+  save();
+}
 function mvNote(slot){
   const n=main.querySelector(`[data-mvnote="${slot}"]`);if(!n)return;
   const d=main.querySelector(`[data-mvday="${slot}"]`).value,sl=main.querySelector(`[data-mvslot="${slot}"]`).value;
@@ -737,6 +757,13 @@ main.addEventListener('click',e=>{
     return;
   }
   if(b.dataset.bknow){$('bkSave').click();return}
+  if(b.dataset.resetopen){resetOpen=b.dataset.resetopen==='1';render();const r=$('resetBox');if(r)r.scrollIntoView({block:'start'});return}
+  if(b.dataset.resetgo){
+    if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Reset '+NAMES[DAYS.indexOf(cur)]}},4000);return}
+    const o={};main.querySelectorAll('[data-rs]').forEach(c=>{o[c.dataset.rs]=c.checked});
+    resetDay(cur,o);resetOpen=false;render();window.scrollTo(0,0);
+    setStatus(NAMES[DAYS.indexOf(cur)]+' reset · version '+APP_VERSION.split(' ')[0]);return;
+  }
   if(b.dataset.bklater){state.bkSnooze=isoD(new Date(Date.now()+3*864e5));save();render();return}
   if(b.dataset.edit){
     const sl=b.dataset.edit;editing[sl]=!b.dataset.close;render();
