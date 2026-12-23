@@ -144,6 +144,8 @@ input,select,textarea{font-size:1.1rem;background:var(--bg);border:2px solid var
 .wcal{margin:.3rem 0}.wcal p{margin:.35rem 0}.wcal b{font-size:1.15rem}
 .pace{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .8rem;padding:.55rem 0;border-top:2px solid var(--line)}
 .pace span{color:var(--mute);font-size:.9rem;grid-column:1/-1}
+.mcset .ld{justify-content:space-between;margin:.5rem 0}.mcset .ld[hidden]{display:none}.mcset .ld span{flex:1;line-height:1.2}
+#mcOut{margin-top:1rem}
 .warn{border:2px solid var(--orgbg);border-radius:12px;padding:.6rem .8rem;margin:.6rem 0;font-weight:700}
 .wlist{list-style:none;padding:0;margin:.4rem 0}.wlist li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.4rem 0;border-top:1px solid var(--line)}
 .panel h3{margin:1.2rem 0 .3rem;font-size:1.2rem}
@@ -250,6 +252,21 @@ textarea{width:100%;min-height:11rem;font-size:.95rem;line-height:1.4;resize:ver
 
       <h3>Calories</h3>
       <div class="wcal" id="wCal"></div>
+
+      <h3 id="mcTitle">Protein, fat and carbs</h3>
+      <p class="hint">Works out daily amounts from body weight. Change any number to suit you.</p>
+      <div class="wrow" id="mcW" role="group" aria-label="Weight to use"></div>
+      <button class="chg" id="mcLatest" hidden>Use my latest weigh-in</button>
+      <label class="pick">Calories from<select id="mcSrc"></select></label>
+      <div class="mcset">
+        <label class="ld" id="mcKcalL"><span>Calories per kg</span><input id="mcKcal" inputmode="decimal" autocomplete="off"></label>
+        <label class="ld"><span>Protein, g per kg</span><input id="mcProt" inputmode="decimal" autocomplete="off"></label>
+        <label class="ld"><span>Meals a day</span><input id="mcMeals" inputmode="numeric" autocomplete="off"></label>
+        <label class="ld"><span>Fat, % of calories</span><input id="mcFat" inputmode="decimal" autocomplete="off"></label>
+        <label class="ld" id="mcGainL"><span>Weekly gain, % of weight</span><input id="mcGain" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <button class="chg" id="mcReset">Reset the numbers</button>
+      <div id="mcOut" role="status"></div>
 
       <details><summary>Weigh-in history</summary><ul class="wlist" id="wList"></ul></details>
     </div>
@@ -367,7 +384,7 @@ PLAN: Mon | AM | 07:30 | Rehab</pre>
 
 <script>
 {
-const APP_VERSION='5.1 (11 Dec 2026)';
+const APP_VERSION='5.2 (23 Dec 2026)';
 const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const NAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const SHORT=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -996,7 +1013,7 @@ function wBuild(){
   $('wToday').innerHTML=wInputs('wt',today?today.kg:null);
   $('wTarget').innerHTML=wInputs('wg',parseFloat(b.targetKg)||null);
   $('hIn').innerHTML=hInputs();
-  wPaint();
+  mcBuild();wPaint();
 }
 function wPaint(){
   const b=B(),now=curKg(),tg=parseFloat(b.targetKg)||null,list=WL();
@@ -1010,7 +1027,7 @@ function wPaint(){
   $('wList').innerHTML=list.length?list.slice().reverse().map(x=>`<li><span><b>${esc(wFmt(x.kg))}</b><br><small>${esc(niceDate(x.d))}</small></span><button class="chg" data-wdel="${esc(x.d)}">Delete</button></li>`).join(''):'<li>No weigh-ins yet.</li>';
   const showFig=list.length>=2||!!wProj();
   $('wFig').hidden=!showFig;$('wLeg').hidden=!showFig;if(showFig)wChart();
-  $('wCal').innerHTML=wCalHTML();
+  wCalPaint();
 }
 // projected path from the latest weigh-in to the target: by the chosen date, or at a steady 0.5 kg a week
 function wProj(){
@@ -1077,30 +1094,91 @@ function wCalHTML(){
   }
   return h+'<p class="hint">Estimates from the Mifflin–St Jeor formula, using 7,700 kcal per kg. Your physio or GP can tell you what suits your rehab.</p>';
 }
+/* protein, fat and carbs from body weight */
+const MC_DEF={kcal:35,prot:2,meals:4,fat:25,gain:0.3};
+const MC_LIM={kcal:[15,60,'Calories per kg'],prot:[0.5,3.5,'Protein'],meals:[1,8,'Meals'],fat:[15,50,'Fat'],gain:[0,1,'Weekly gain']};
+const MC_IDS={mcKcal:'kcal',mcProt:'prot',mcMeals:'meals',mcFat:'fat',mcGain:'gain'};
+const M=()=>state.macro||(state.macro={src:'kg',kg:'',...MC_DEF});
+const mcKg=()=>parseFloat(M().kg)||curKg();
+// the Weight tab's own calorie figures, where there is enough to work them out
+function wEst(){
+  const b=B(),now=curKg(),tg=parseFloat(b.targetKg)||null,cm=parseFloat(b.hCm)||0,age=parseFloat(b.age)||0;
+  if(!now||!cm||!age||!b.sex)return {};
+  const stay=Math.round((10*now+6.25*cm-5*age+(b.sex==='m'?5:-161))*parseFloat(b.act||1.375)/10)*10,r={stay};
+  if(tg&&now-tg>=0.2){
+    let wk=0.5;
+    if(b.date){const days=Math.round((new Date(b.date+'T12:00:00')-new Date(isoToday()+'T12:00:00'))/864e5);wk=days>0?(now-tg)/(days/7):0}
+    const def=Math.round(wk*KCAL_KG/7/10)*10;
+    // only offered when it is not faster than usually advised
+    if(wk>0&&def<=1000&&wk<=now*0.01&&stay-def>=(b.sex==='m'?1500:1200))r.lose=stay-def;
+  }
+  return r;
+}
+function mcBuild(){
+  const m=M();$('mcW').innerHTML=wInputs('mw',mcKg());
+  for(const id in MC_IDS)$(id).value=m[MC_IDS[id]];
+}
+function mcPaint(){
+  const m=M(),E=wEst(),kg=mcKg(),n=x=>x.toLocaleString('en-GB'),opts=[['kg','Body weight × calories per kg']];
+  if(E.stay)opts.push(['stay','My estimate: stay the same weight']);
+  if(E.lose)opts.push(['lose','My estimate: lose weight']);
+  const src=opts.some(o=>o[0]===m.src)?m.src:'kg';
+  $('mcSrc').innerHTML=opts.map(o=>`<option value="${o[0]}"${o[0]===src?' selected':''}>${o[1]}</option>`).join('');
+  $('mcKcalL').hidden=$('mcGainL').hidden=src!=='kg';
+  $('mcLatest').hidden=!(m.kg&&curKg());
+  const out=$('mcOut'),v={};
+  if(!kg||kg<30||kg>300){out.innerHTML='<p class="hint">Type a weight to see the amounts.</p>';return}
+  for(const k in MC_DEF){
+    v[k]=parseFloat(m[k]);const L=MC_LIM[k];
+    if(src!=='kg'&&(k==='kcal'||k==='gain'))continue;
+    if(!(v[k]>=L[0]&&v[k]<=L[1])){out.innerHTML=`<p class="warn">${L[2]} should be between ${L[0]} and ${L[1]}.</p>`;return}
+  }
+  const kcal=src==='kg'?Math.round(kg*v.kcal):E[src],prot=Math.round(kg*v.prot),fat=Math.round(kcal*v.fat/100/9),carb=Math.round((kcal-prot*4-fat*9)/4);
+  if(carb<0){out.innerHTML='<p class="warn">Protein and fat already use up all the calories. Lower one of them.</p>';return}
+  const tile=(a,b,c)=>`<div><small>${a}</small><b>${b}</b><span>${c}</span></div>`;
+  let h='<div class="wsum">'+tile('Calories',n(kcal)+' kcal','a day')+tile('Protein',prot+' g','a day')+tile('Protein per meal',Math.round(prot/v.meals)+' g',v.meals+(v.meals===1?' meal':' meals')+' a day')+tile('Fat',fat+' g','a day')+tile('Carbs',carb+' g','a day, what is left');
+  if(src==='kg')h+=tile('Weekly gain',esc(wFmt(kg*v.gain/100)),'to aim for');
+  h+='</div>';
+  if(src==='kg'){
+    const tg=parseFloat(B().targetKg)||null;
+    if(tg&&kg-tg>=0.2)h+=`<p class="warn">These amounts are for gaining muscle, but your target weight is lower than this.${E.lose?' Choose “My estimate: lose weight” above to match your target.':''}</p>`;
+    if(E.stay&&!m.kg){const d=kcal-E.stay;if(Math.abs(d)>=100)h+=`<p>That's <b>${n(Math.abs(d))} kcal ${d>0?'more':'less'}</b> than your estimate for staying the same weight.</p>`}
+  }
+  out.innerHTML=h+'<p class="hint">A starting point only. See what your weight does over 2–3 weeks, then adjust. Check with your GP or a dietitian first if you have a medical condition, especially kidney disease or diabetes.</p>';
+}
+function wCalPaint(){$('wCal').innerHTML=wCalHTML();mcPaint()}
+$('mcSrc').addEventListener('change',e=>{M().src=e.target.value;save();mcPaint()});
+$('mcLatest').addEventListener('click',()=>{M().kg='';save();mcBuild();mcPaint()});
+$('mcReset').addEventListener('click',()=>{Object.assign(M(),MC_DEF);save();mcBuild();mcPaint()});
+$('vWeight').addEventListener('input',e=>{
+  const id=e.target.id||'';
+  if(id==='mwA'||id==='mwB'){const k=wRead('mw');M().kg=k?Math.round(k*100)/100:'';save();mcPaint()}
+  else if(MC_IDS[id]){M()[MC_IDS[id]]=e.target.value.replace(',','.');save();mcPaint()}
+});
 function wShareLine(){
   const now=curKg(),tg=parseFloat(B().targetKg)||null;if(now==null)return '';
   return `Weight: ${wFmt(now)}${tg?`, target ${wFmt(tg)} (${wFmt(Math.abs(now-tg))} to ${now>=tg?'lose':'gain'})`:''}`;
 }
 $('wUnit').addEventListener('change',e=>{B().unit=e.target.value;save();wBuild()});
 $('hUnit').addEventListener('change',e=>{B().hUnit=e.target.value;save();$('hIn').innerHTML=hInputs()});
-$('bAge').addEventListener('input',e=>{B().age=e.target.value;save();$('wCal').innerHTML=wCalHTML()});
-$('bSex').addEventListener('change',e=>{B().sex=e.target.value;save();$('wCal').innerHTML=wCalHTML()});
-$('bAct').addEventListener('change',e=>{B().act=e.target.value;save();$('wCal').innerHTML=wCalHTML()});
+$('bAge').addEventListener('input',e=>{B().age=e.target.value;save();wCalPaint()});
+$('bSex').addEventListener('change',e=>{B().sex=e.target.value;save();wCalPaint()});
+$('bAct').addEventListener('change',e=>{B().act=e.target.value;save();wCalPaint()});
 $('wDate').addEventListener('change',e=>{B().date=e.target.value;save();wPaint()});
 $('vWeight').addEventListener('input',e=>{
   const id=e.target.id||'';
   if(id.startsWith('wg')){const k=wRead('wg');B().targetKg=k?Math.round(k*100)/100:'';save();wPaint()}
-  else if(id==='hA'||id==='hB'){B().hCm=hRead();save();$('wCal').innerHTML=wCalHTML()}
+  else if(id==='hA'||id==='hB'){B().hCm=hRead();save();wCalPaint()}
 });
 $('wLog').addEventListener('click',()=>{
   const k=wRead('wt');
   if(!k||k<30||k>300){$('wMsg').className='msg bad';$('wMsg').textContent='Type your weight first.';return}
   const l=WL().filter(x=>x.d!==isoToday());l.push({d:isoToday(),kg:Math.round(k*100)/100});l.sort((a,b)=>a.d<b.d?-1:1);state.weights=l;save();
-  $('wMsg').className='msg';$('wMsg').textContent='Saved: '+wFmt(k)+' today.';wPaint();
+  $('wMsg').className='msg';$('wMsg').textContent='Saved: '+wFmt(k)+' today.';if(!M().kg)mcBuild();wPaint();
 });
 $('wList').addEventListener('click',e=>{
   const b=e.target.closest('[data-wdel]');if(!b)return;
-  if(b.dataset.armed){state.weights=WL().filter(x=>x.d!==b.dataset.wdel);save();wPaint();return}
+  if(b.dataset.armed){state.weights=WL().filter(x=>x.d!==b.dataset.wdel);save();if(!M().kg)mcBuild();wPaint();return}
   b.dataset.armed='1';b.textContent='Tap to confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete'}},4000);
 });
 try{new ResizeObserver(()=>{if(!$('wFig').hidden)wChart()}).observe($('wFig'))}catch(e){}
